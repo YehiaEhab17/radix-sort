@@ -302,6 +302,27 @@ def setup() -> None:
     section("Setup", *parts)
 
 
+def rss() -> None:
+    p = ROOT / "extra" / "rss.csv"
+    if not p.exists():
+        return
+    rows = read(p)
+    ns = sorted({int(r["records"]) for r in rows})
+    runtimes = list(dict.fromkeys(r["runtime"] for r in rows))
+    extra: dict[tuple[str, str, int], list[float]] = {}
+    for r in rows:
+        extra.setdefault((r["algorithm"], r["runtime"], int(r["records"])), []).append(
+            (int(r["after_kib"]) - int(r["before_kib"])) / 1024)
+    head = [""] + [f"{rt}, {n:,}" for n in ns for rt in runtimes]
+    body = [[pe.LABELS.get(a, a)] + [f"{median(extra[(a, rt, n)]):.1f} MB" for n in ns for rt in runtimes]
+            for a in dict.fromkeys(r["algorithm"] for r in rows)]
+    reps = trials(rows, ("runtime", "algorithm", "records"))
+    section("Peak memory, measured by the OS (CPython and PyPy)",
+            fig(ROOT / "extra" / "rss.png", f"Fresh process per run; extra peak resident memory during the sort, "
+                f"garbage collector included. Values up to 10^9. Runs per bar: {reps}. Wall time: {wall('rss', 'both')}."),
+            table(head, body))
+
+
 CSS = """
 @page { size: A4; margin: 12mm; }
 body { font-family: 'Noto Sans', sans-serif; color: #111; max-width: 1000px; margin: 0 auto; font-size: 12px; }
@@ -328,6 +349,7 @@ def main() -> None:
     simple("Input order", "patterns", "patterns", "pattern", str, "Values up to 10^9; many duplicates = 100 distinct 10-digit values.")
     ops()
     memory()
+    rss()
     stability()
     textbook()
     big_run()
