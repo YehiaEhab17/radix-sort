@@ -270,9 +270,13 @@ def prof_chart() -> None:
         ax.grid(True, which="both", alpha=0.25)
     for ax in axes[:, 0]:
         ax.set_ylabel("time in seconds (median)")
-    axes[0, 0].legend(frameon=False, fontsize=8)
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False, fontsize=10)
     fig.suptitle("Textbook quick sort (last element as pivot) vs ours, heap sort and the O(n^2) sorts")
-    save(fig, "prof")
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    fig.savefig(DIR / "prof.png", dpi=200)
+    plt.close(fig)
+    print("wrote prof.png")
 
 
 def main() -> None:
