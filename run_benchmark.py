@@ -6,6 +6,7 @@ presentation/make_charts.py.
 
     ./venv/bin/python run_benchmark.py           # full run
     ./venv/bin/python run_benchmark.py --quick   # tiny smoke test, nothing saved
+    pypy3 run_benchmark.py --out results/pypy    # same benchmark under PyPy
 """
 
 import csv
@@ -65,16 +66,19 @@ def main() -> None:
         harness.TRIALS.update({100: 3, 1000: 3})
         print(table(run((100, 1000), (10**9,))))
         return
-    OUT.mkdir(exist_ok=True)
+    out = OUT
+    if "--out" in sys.argv:
+        out = Path(sys.argv[sys.argv.index("--out") + 1])
+    out.mkdir(parents=True, exist_ok=True)
     rows = run(SIZES, MAX_VALS)
-    with open(OUT / "trials.csv", "w", newline="") as f:
-        writer = csv.writer(f)
+    with open(out / "trials.csv", "w", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
         writer.writerow(["algorithm", "input_type", "size", "max_value", "trial", "seconds"])
         for name, source, size, max_val, times in rows:
             for i, t in enumerate(times):
                 writer.writerow([name, source, size, max_val, i, repr(t)])
     text = table(rows)
-    (OUT / "table.txt").write_text(text + "\n")
+    (out / "table.txt").write_text(text + "\n")
     print(text)
 
 
