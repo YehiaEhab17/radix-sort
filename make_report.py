@@ -367,6 +367,42 @@ def memory_all() -> None:
                        f"{int(r['peak_bytes']) / 1e6:.0f} MB"] for r in rows]))
 
 
+def machines() -> None:
+    moon = ROOT / "moon"
+    if not (moon / "trials.csv").exists():
+        return
+    specs = {}
+    for m, d in (("victus", ROOT), ("moon", moon)):
+        if (d / "machine.txt").exists():
+            specs[m] = dict(ln.split(": ", 1) for ln in (d / "machine.txt").read_text().splitlines() if ": " in ln)
+    keys = ["cpu", "l3 cache", "cores/threads", "ram", "cpython", "priority", "pinned to core"]
+    spec_table = table(["", *specs], [[k] + [specs[m].get(k, "") for m in specs] for k in keys
+                                      if any(k in specs[m] for m in specs)])
+    walls = []
+    if (moon / "run_times.csv").exists():
+        mt = {r["step"]: int(r["seconds"]) for r in read(moon / "run_times.csv")}
+        vt = {r["step"]: int(r["seconds"]) for r in read(ROOT / "run_times.csv") if r["runtime"] == "CPython"} \
+            if (ROOT / "run_times.csv").exists() else {}
+        for step_name, sec in mt.items():
+            walls.append([step_name, f"{vt[step_name] // 60} min" if step_name in vt else "", f"{sec // 60} min"])
+    med: dict[tuple[str, str], list[float]] = {}
+    for m, d in (("victus", ROOT), ("moon", moon)):
+        for r in read(d / "trials.csv"):
+            if r["size"] == "1000000" and r["input_type"] == "random data" and r["max_value"] == "1000000000":
+                med.setdefault((m, r["algorithm"]), []).append(float(r["seconds"]))
+    algos = list(dict.fromkeys(a for _, a in med))
+    body = [[pe.LABELS.get(a, a), t(median(med[("victus", a)])), t(median(med[("moon", a)])),
+             f"{median(med[('moon', a)]) / median(med[('victus', a)]):.2f}x"] for a in algos]
+    section("Two machines: victus vs moon (CPython)",
+            spec_table,
+            table(["step", "victus wall time", "moon wall time"], walls) if walls else "",
+            fig(moon / "machines_main.png", "1,000,000 random integers up to 10^9."),
+            table(["1,000,000 records", "victus", "moon", "moon / victus"], body),
+            fig(moon / "machines_sizes.png", "List-size test on both machines; values up to 10^9."),
+            fig(moon / "machines_ratio.png", "Median time on moon divided by median time on victus."),
+            fig(moon / "machines_bases.png", "Radix base test on both machines (shift variant)."))
+
+
 CSS = """
 @page { size: A4; margin: 12mm; }
 body { font-family: 'Noto Sans', sans-serif; color: #111; max-width: 1000px; margin: 0 auto; font-size: 12px; }
@@ -397,6 +433,7 @@ def main() -> None:
     stability()
     textbook()
     big_run()
+    machines()
     memory_all()
     out = ROOT / "report.html"
     out.write_text(f"<!doctype html><meta charset='utf-8'><title>Radix sort experiments</title><style>{CSS}</style>"
