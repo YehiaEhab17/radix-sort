@@ -50,7 +50,7 @@ def timed_rows(label: str, n: int, param: Any, func: Sort, data: list[int], tria
 
 def bases() -> None:
     rows: list[list[Any]] = []
-    plan = ((1_000, 51), (100_000, 9), (1_000_000, 3)) if not QUICK else ((500, 2),)
+    plan = ((1_000, 201), (100_000, 31), (1_000_000, 11)) if not QUICK else ((500, 2),)
     for n, trials in plan:
         data = harness.make_random(n, BIG, SEED)
         expected = sorted(data)
@@ -71,7 +71,7 @@ SIZES = (10, 30, 100, 300, 1_000, 3_000, 10_000, 30_000, 100_000, 300_000, 1_000
 def sizes() -> None:
     rows: list[list[Any]] = []
     for n in SIZES if not QUICK else (10, 300):
-        trials = max(3, min(301, round(300_000 / n))) if not QUICK else 2
+        trials = max(15, min(1001, round(3_000_000 / n))) if not QUICK else 2
         data = harness.make_random(n, BIG, SEED)
         expected = sorted(data)
         for name, func in harness.ALGORITHMS.items():
@@ -107,7 +107,7 @@ PATTERNS = ("random", "sorted", "reversed", "nearly sorted", "many duplicates")
 
 def patterns() -> None:
     rows: list[list[Any]] = []
-    n, trials = (100_000, 9) if not QUICK else (500, 2)
+    n, trials = (100_000, 31) if not QUICK else (500, 2)
     for pattern in PATTERNS:
         data = make_pattern(pattern, n)
         expected = sorted(data)

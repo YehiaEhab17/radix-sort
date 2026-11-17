@@ -21,10 +21,9 @@ SIZES = (10**3, 10**4, 10**5, 10**6)
 MAX_VALS = (10**2, 10**5, 10**9)
 SOURCES = (("random data", harness.make_random), ("sorted data", harness.make_sorted))
 
-# 1,000 items take ~1 ms per run, so timer noise is large relative to the
-# result. More trials (cheap at this size) make the median stable.
-harness.TRIALS[1000] = 101
-harness.TRIALS[10000] = 21
+# Trial counts for this runner (harness.TRIALS keeps the original defaults).
+# Small sizes are cheap and noisy, so they get many more trials.
+harness.TRIALS.update({1_000: 301, 10_000: 101, 100_000: 31, 1_000_000: 15})
 
 Row = tuple[str, str, int, int, list[float]]
 

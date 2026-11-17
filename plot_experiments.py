@@ -6,6 +6,7 @@ Points are medians; error bars span the fastest and slowest trial.
 """
 
 import csv
+import os
 from pathlib import Path
 from statistics import median
 
@@ -14,7 +15,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DIR = Path(__file__).parent / "results" / "experiments"
+DIR = Path(os.environ.get("EXPERIMENTS_OUT", Path(__file__).parent / "results" / "experiments"))
 COLORS = {
     "radix (base 10)": "#6baed6",
     "radix (base 256)": "#08519c",

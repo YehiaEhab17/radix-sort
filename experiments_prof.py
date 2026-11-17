@@ -110,7 +110,7 @@ PATTERNS = ("random", "many duplicates", "sorted", "reversed")
 
 def main() -> None:
     quick = sys.argv[1:] == ["quick"]
-    sizes, trials = ((200, 400), 2) if quick else ((1_000, 2_000, 5_000), 3)
+    sizes, trials = ((200, 400), 2) if quick else ((1_000, 2_000, 5_000), 15)
     rows: list[list[object]] = []
     for pattern in PATTERNS:
         for n in sizes:
