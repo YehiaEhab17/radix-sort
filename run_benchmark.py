@@ -15,6 +15,7 @@ from pathlib import Path
 from statistics import median
 
 import harness
+import memprobe
 
 OUT = Path(__file__).parent / "results"
 SIZES = (10**3, 10**4, 10**5, 10**6)
@@ -26,6 +27,18 @@ SOURCES = (("random data", harness.make_random), ("sorted data", harness.make_so
 harness.TRIALS.update({1_000: 301, 10_000: 101, 100_000: 31, 1_000_000: 15})
 
 Row = tuple[str, str, int, int, list[float]]
+MEMORY: list[list[object]] = []  # one untimed tracemalloc run per point
+
+
+def save_memory(path: Path, header: list[str], rows: list[list[object]]) -> None:
+    """Write the untimed tracemalloc runs; skipped on PyPy (no tracemalloc)."""
+    if not memprobe.AVAILABLE or not rows:
+        return
+    with open(path, "w", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(header)
+        writer.writerows(rows)
+    print("saved", path, flush=True)
 
 
 def run(sizes: tuple[int, ...], max_vals: tuple[int, ...]) -> list[Row]:
@@ -38,6 +51,7 @@ def run(sizes: tuple[int, ...], max_vals: tuple[int, ...]) -> list[Row]:
                 for name, func in harness.ALGORITHMS.items():
                     times = [harness.time_once(func, data) for _ in range(harness.TRIALS[size])]
                     rows.append((name, source_name, size, max_val, times))
+                    MEMORY.append([name, source_name, size, max_val, memprobe.peak_bytes(func, data)])
                     print(
                         f"{source_name} {size} {max_val} {name}: median {median(times):.3e}s"
                         f"  min {min(times):.3e}  max {max(times):.3e}  ({len(times)} trials)",
@@ -76,6 +90,7 @@ def main() -> None:
         for name, source, size, max_val, times in rows:
             for i, t in enumerate(times):
                 writer.writerow([name, source, size, max_val, i, repr(t)])
+    save_memory(out / "memory.csv", ["algorithm", "input_type", "size", "max_value", "peak_bytes"], MEMORY)
     text = table(rows)
     (out / "table.txt").write_text(text + "\n")
     print(text)

@@ -18,6 +18,7 @@ from random import Random
 from typing import Any
 
 import harness
+import memprobe
 from experiments_prof import naive_quick_sort
 
 OUT = Path(os.environ.get("EXPERIMENTS_OUT", Path(__file__).parent / "results" / "extra"))
@@ -90,10 +91,14 @@ def big() -> None:
     data = harness.make_random(n, 10**9, SEED)
     expected = sorted(data)
     rows: list[list[Any]] = []
+    memory: list[list[Any]] = []
     for name, func in harness.ALGORITHMS.items():
         assert func(data) == expected, name
         rows += [[RUNTIME] + r for r in timed(name, n, lambda f=func: f(data.copy()), trials)]
+        memory.append([RUNTIME, name, n, memprobe.peak_bytes(func, data)])
     save("big", ["runtime", "algorithm", "records", "trial", "seconds"], rows)
+    if memprobe.AVAILABLE:
+        save("big_memory", ["runtime", "algorithm", "records", "peak_bytes"], memory)
 
 
 COMMANDS: dict[str, Callable[[], None]] = {"stability": stability, "big": big}

@@ -19,6 +19,7 @@ from collections.abc import Callable, Iterable
 from random import Random
 
 import harness
+import memprobe
 from experiments import OUT, SEED
 
 Sort = Callable[[Iterable[int]], list[int]]
@@ -112,6 +113,7 @@ def main() -> None:
     quick = sys.argv[1:] == ["quick"]
     sizes, trials = ((200, 400), 2) if quick else ((1_000, 2_000, 5_000), 15)
     rows: list[list[object]] = []
+    memory: list[list[object]] = []
     for pattern in PATTERNS:
         for n in sizes:
             data = make(pattern, n)
@@ -122,6 +124,7 @@ def main() -> None:
                 med = sorted(times)[len(times) // 2]
                 print(f"{pattern} n={n:,} {name}: median {med:.3e}s", flush=True)
                 rows += [[name, n, pattern, i, repr(t)] for i, t in enumerate(times)]
+                memory.append([name, n, pattern, memprobe.peak_bytes(func, data)])
     if quick:
         return
     OUT.mkdir(parents=True, exist_ok=True)
@@ -130,6 +133,12 @@ def main() -> None:
         writer.writerow(["algorithm", "records", "pattern", "trial", "seconds"])
         writer.writerows(rows)
     print("saved", OUT / "prof.csv")
+    if memprobe.AVAILABLE:
+        with open(OUT / "prof_memory.csv", "w", newline="") as f:
+            writer = csv.writer(f, lineterminator="\n")
+            writer.writerow(["algorithm", "records", "pattern", "peak_bytes"])
+            writer.writerows(memory)
+        print("saved", OUT / "prof_memory.csv")
 
 
 if __name__ == "__main__":

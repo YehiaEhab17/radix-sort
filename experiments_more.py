@@ -15,21 +15,24 @@ import csv
 import gc
 import random
 import sys
-import tracemalloc
 from collections.abc import Callable, Iterable
 from random import Random
 from typing import Any
 
 import harness
+import memprobe
 from experiments import OUT, SEED, make_duplicates
 from radix_sort import radix_sort, radix_sort_pow2
 
 Sort = Callable[[Iterable[int]], list[int]]
 BIG = 10**9
 QUICK = False  # set by the "quick" command: tiny sizes, nothing saved
+MEMORY: list[list[Any]] = []  # one untimed tracemalloc run per timed point
 
 
 def save(name: str, header: list[str], rows: list[list[Any]]) -> None:
+    mem = MEMORY.copy()
+    MEMORY.clear()
     if QUICK:
         return
     OUT.mkdir(parents=True, exist_ok=True)
@@ -38,10 +41,17 @@ def save(name: str, header: list[str], rows: list[list[Any]]) -> None:
         writer.writerow(header)
         writer.writerows(rows)
     print("saved", OUT / f"{name}.csv", flush=True)
+    if memprobe.AVAILABLE and mem:
+        with open(OUT / f"{name}_memory.csv", "w", newline="") as f:
+            writer = csv.writer(f, lineterminator="\n")
+            writer.writerow(header[:3] + ["peak_bytes"])
+            writer.writerows(mem)
+        print("saved", OUT / f"{name}_memory.csv", flush=True)
 
 
 def timed_rows(label: str, n: int, param: Any, func: Sort, data: list[int], trials: int) -> list[list[Any]]:
     times = [harness.time_once(func, data) for _ in range(trials)]
+    MEMORY.append([label, n, param, memprobe.peak_bytes(func, data)])
     print(f"{label} n={n:,} {param}: median {sorted(times)[len(times) // 2]:.3e}s ({trials} trials)", flush=True)
     return [[label, n, param, i, repr(t)] for i, t in enumerate(times)]
 
@@ -177,6 +187,8 @@ def ops() -> None:
 # 5. memory --------------------------------------------------------------------
 
 def memory() -> None:
+    import tracemalloc  # CPython only, so imported here rather than at the top
+
     rows: list[list[Any]] = []
     for n in (100_000, 1_000_000) if not QUICK else (300,):
         data = harness.make_random(n, BIG, SEED)
@@ -202,7 +214,7 @@ def main() -> None:
     args = sys.argv[1:]
     if args == ["quick"]:
         QUICK = True
-        args = list(COMMANDS)
+        args = [c for c in COMMANDS if c != "memory" or memprobe.AVAILABLE]
     if not args or any(a not in COMMANDS for a in args):
         sys.exit(__doc__)
     for a in args:

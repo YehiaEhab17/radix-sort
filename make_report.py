@@ -323,6 +323,50 @@ def rss() -> None:
             table(head, body))
 
 
+def mem_table(rows: list[dict[str, str]], row_key: str, col_key: str, per_number: bool = False) -> str:
+    cols = list(dict.fromkeys(r[col_key] for r in rows))
+    if all(c.isdigit() for c in cols):
+        cols = sorted(cols, key=int)
+    cell = {}
+    for r in rows:
+        b = int(r["peak_bytes"])
+        cell[(r[row_key], r[col_key])] = f"{b / int(r['records']):.0f} B/num" if per_number else f"{b / 1e6:.2f} MB"
+    names = list(dict.fromkeys(r[row_key] for r in rows))
+    label = thousands if all(c.isdigit() for c in cols) else str
+    return table([""] + [label(c) for c in cols], [[pe.LABELS.get(n, n)] + [cell.get((n, c), "") for c in cols] for n in names])
+
+
+def memory_all() -> None:
+    note = "CPython only (tracemalloc does not exist on PyPy). One untimed run per point, separate from the timed trials."
+    specs = [
+        ("Memory: main benchmark", ROOT / "memory.csv", ROOT / "memory_main.png", "algorithm", "size",
+         {"input_type": "random data", "max_value": "1000000000"}, True),
+        ("Memory: value size, 100,000 records", CP / "value_100k_memory.csv", CP / "value_100k_memory.png", "algorithm", "exponent", {}, False),
+        ("Memory: value size, 1,000,000 records", CP / "value_1m_memory.csv", CP / "value_1m_memory.png", "algorithm", "exponent", {}, False),
+        ("Memory: duplicates", CP / "duplicates_100k_memory.csv", CP / "duplicates_100k_memory.png", "algorithm", "distinct", {}, False),
+        ("Memory: list size", CP / "sizes_memory.csv", CP / "sizes_memory.png", "algorithm", "size", {}, True),
+        ("Memory: radix base (shift variant)", CP / "bases_memory.csv", CP / "bases_memory.png", "records", "base", {"variant": "shift"}, False),
+        ("Memory: input order", CP / "patterns_memory.csv", CP / "patterns_memory.png", "algorithm", "pattern", {}, False),
+    ]
+    for title, csv_path, img, row_key, col_key, keep, per_number in specs:
+        if not csv_path.exists():
+            continue
+        rows = [r for r in read(csv_path) if all(r[k] == v for k, v in keep.items())]
+        section(title, fig(img, note), mem_table(rows, row_key, col_key, per_number))
+    p = CP / "prof_memory.csv"
+    if p.exists():
+        rows = read(p)
+        big = max(int(r["records"]) for r in rows)
+        section("Memory: textbook quick sort test", fig(CP / "prof_memory.png", note),
+                mem_table([r for r in rows if int(r["records"]) == big], "algorithm", "pattern"))
+    p = ROOT / "extra" / "big_memory.csv"
+    if p.exists():
+        rows = read(p)
+        section("Memory: 10,000,000 records", f"<p class='cap'>{note}</p>",
+                table(["", "peak extra memory"], [[pe.LABELS.get(r["algorithm"], r["algorithm"]),
+                       f"{int(r['peak_bytes']) / 1e6:.0f} MB"] for r in rows]))
+
+
 CSS = """
 @page { size: A4; margin: 12mm; }
 body { font-family: 'Noto Sans', sans-serif; color: #111; max-width: 1000px; margin: 0 auto; font-size: 12px; }
@@ -353,6 +397,7 @@ def main() -> None:
     stability()
     textbook()
     big_run()
+    memory_all()
     out = ROOT / "report.html"
     out.write_text(f"<!doctype html><meta charset='utf-8'><title>Radix sort experiments</title><style>{CSS}</style>"
                    f"<h1>Radix sort experiments</h1>{''.join(SECTIONS)}")

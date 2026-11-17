@@ -24,6 +24,7 @@ from random import Random
 from statistics import median
 
 import harness
+import memprobe
 
 # EXPERIMENTS_OUT lets a second runtime (e.g. PyPy) save to its own folder.
 OUT = Path(os.environ.get("EXPERIMENTS_OUT", Path(__file__).parent / "results" / "experiments"))
@@ -34,6 +35,7 @@ LOW, HIGH = 1_000_000_000, 2**30 - 1  # same digit count for every value
 
 Sort = Callable[[Iterable[int]], list[int]]
 Row = tuple[str, int, int, list[float]]  # algorithm, records, parameter, trial seconds
+MEMORY: list[list[object]] = []  # one untimed tracemalloc run per point
 
 
 def make_duplicates(size: int, distinct: int, seed: int = SEED) -> list[int]:
@@ -57,6 +59,7 @@ def run(
             assert func(data) == expected, f"{name} wrong for param {param}"
             times = [harness.time_once(func, data) for _ in range(trials)]
             rows.append((name, size, param, times))
+            MEMORY.append([name, size, param, memprobe.peak_bytes(func, data)])
             print(
                 f"n={size:,} param={param} {name}: median {median(times):.3e}s "
                 f"(min {min(times):.3e}, max {max(times):.3e})",
@@ -74,6 +77,13 @@ def save(rows: list[Row], name: str, param_name: str) -> None:
             for i, t in enumerate(times):
                 writer.writerow([algo, size, param, i, repr(t)])
     print("saved", OUT / f"{name}.csv")
+    if memprobe.AVAILABLE and MEMORY:
+        with open(OUT / f"{name}_memory.csv", "w", newline="") as f:
+            writer = csv.writer(f, lineterminator="\n")
+            writer.writerow(["algorithm", "records", param_name, "peak_bytes"])
+            writer.writerows(MEMORY)
+        print("saved", OUT / f"{name}_memory.csv")
+    MEMORY.clear()
 
 
 def by_exponent(size: int, exponent: int) -> list[int]:
