@@ -330,7 +330,8 @@ def mem_table(rows: list[dict[str, str]], row_key: str, col_key: str, per_number
     cell = {}
     for r in rows:
         b = int(r["peak_bytes"])
-        cell[(r[row_key], r[col_key])] = f"{b / int(r['records']):.0f} B/num" if per_number else f"{b / 1e6:.2f} MB"
+        n = int(r["records"] if "records" in r else r["size"])
+        cell[(r[row_key], r[col_key])] = f"{b / n:.0f} B/num" if per_number else f"{b / 1e6:.2f} MB"
     names = list(dict.fromkeys(r[row_key] for r in rows))
     label = thousands if all(c.isdigit() for c in cols) else str
     return table([""] + [label(c) for c in cols], [[pe.LABELS.get(n, n)] + [cell.get((n, c), "") for c in cols] for n in names])
