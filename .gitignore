@@ -1,3 +1,9 @@
 venv/
 __pycache__/
 .vscode/
+
+# local-only benchmark outputs and write-ups
+results/
+presentation/
+.bench/
+FINDINGS.md
